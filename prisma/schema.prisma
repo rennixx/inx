@@ -1,0 +1,91 @@
+// Prisma Schema for Manhua/Manga Aggregator
+// Database: PostgreSQL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum SeriesStatus {
+  ONGOING
+  COMPLETED
+  HIATUS
+  CANCELLED
+}
+
+enum SeriesType {
+  MANGA
+  MANHWA
+  MANHUA
+}
+
+model Series {
+  id          String       @id @default(cuid())
+  title       String       @db.VarChar(255)
+  description String?      @db.Text
+  coverImage  String?      @db.VarChar(500)
+  status      SeriesStatus @default(ONGOING)
+  type        SeriesType
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  // Relations
+  chapters    Chapter[]
+  progress    UserProgress[]
+
+  @@map("series")
+}
+
+model Chapter {
+  id            String      @id @default(cuid())
+  seriesId      String
+  chapterNumber Int
+  title         String?     @db.VarChar(255)
+  releaseDate   DateTime?   @default(now())
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  // Relations
+  series        Series      @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  pages         Page[]
+
+  // Unique constraint: No duplicate chapters for the same series
+  @@unique([seriesId, chapterNumber])
+  @@index([seriesId])
+  @@map("chapters")
+}
+
+model Page {
+  id         String   @id @default(cuid())
+  chapterId  String
+  imageUrl   String   @db.VarChar(500)
+  pageOrder  Int
+  createdAt  DateTime @default(now())
+
+  // Relations
+  chapter    Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+
+  @@index([chapterId])
+  @@map("pages")
+}
+
+model UserProgress {
+  id              String    @id @default(cuid())
+  userId          String
+  seriesId        String
+  lastChapterRead Int?
+  lastPageRead    Int?
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  series          Series    @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+
+  // Unique constraint: One progress record per user per series
+  @@unique([userId, seriesId])
+  @@index([userId])
+  @@index([seriesId])
+  @@map("user_progress")
+}
